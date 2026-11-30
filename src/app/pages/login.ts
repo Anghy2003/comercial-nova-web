@@ -64,7 +64,14 @@ import { Icono } from '../shared/icono';
   styles: `
     .fondo { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--fondo); }
     .tarjeta-login { width: min(1040px, 100%); min-height: 600px; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-radius: 20px; overflow: hidden; border: 1px solid var(--borde); box-shadow: 0 20px 50px rgba(31,58,104,.08); }
-    .lado-azul { background: radial-gradient(circle at 20% 10%, #2a4c84, var(--azul) 45%, var(--azul-oscuro)); color: #fff; padding: 40px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+    .lado-azul {
+      background:
+        linear-gradient(to bottom, rgba(23, 44, 79, 0.6) 0%, rgba(23, 44, 79, 0.1) 20%, rgba(23, 44, 79, 0.2) 34%, rgba(23, 44, 79, 0.9) 54%, var(--azul-oscuro) 100%),
+        url('/img/login-tienda.webp') center top / cover no-repeat,
+        var(--azul-oscuro);
+      color: #fff; padding: 40px; display: flex; flex-direction: column; gap: 20px;
+    }
+    .lado-azul > div { margin-top: auto; }
     .logo { height: 44px; align-self: flex-start; }
     h1 { color: #fff; font-size: 30px; line-height: 1.25; font-weight: 700; }
     h1 span { color: var(--naranja); }
