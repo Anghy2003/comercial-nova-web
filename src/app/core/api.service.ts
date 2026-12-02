@@ -7,6 +7,9 @@ import {
   Cliente,
   ClienteInput,
   ErrorApi,
+  Factura,
+  Movimiento,
+  MovimientoInput,
   Paginado,
   PermisoGrupo,
   Producto,
@@ -79,8 +82,25 @@ export class ApiService {
   eliminarRol = (id: number) => this.http.delete<void>(`${this.url}/roles/${id}`);
   permisos = () => this.http.get<{ data: PermisoGrupo[] }>(`${this.url}/permisos`).pipe(map((r) => r.data));
 
-  // Ventas (endpoint pendiente en la API: POST /api/ventas)
-  registrarVenta = (v: VentaInput) => this.http.post<{ data: { id: number; numero: string } }>(`${this.url}/ventas`, v);
+  /** Una página de un listado con filtros (para tablas grandes como facturas y kardex). */
+  private pagina<T>(recurso: string, filtros: Record<string, string | number | null | undefined>, n: number, porPagina = 20) {
+    let params = new HttpParams().set('page', n).set('per_page', porPagina);
+    for (const [k, v] of Object.entries(filtros)) if (v !== null && v !== undefined && v !== '') params = params.set(k, v);
+    return this.http.get<Paginado<T>>(`${this.url}/${recurso}`, { params });
+  }
+
+  // Ventas: cada venta emite una factura. Si falta stock la API responde 409 (P1).
+  registrarVenta = (v: VentaInput) => this.http.post<{ data: Factura }>(`${this.url}/ventas`, v).pipe(map((r) => r.data));
+  facturas = (filtros: Record<string, string | number | null>, n = 1, porPagina = 20) => this.pagina<Factura>('ventas', filtros, n, porPagina);
+  factura = (id: number) => this.http.get<{ data: Factura }>(`${this.url}/ventas/${id}`).pipe(map((r) => r.data));
+  /** Anula sin borrar y devuelve las unidades al inventario. */
+  anularFactura = (id: number, motivo: string) =>
+    this.http.post<{ data: Factura }>(`${this.url}/ventas/${id}/anular`, { motivo }).pipe(map((r) => r.data));
+
+  // Inventario (kardex): las ventas y anulaciones se registran solas; aquí van entradas y ajustes.
+  movimientos = (filtros: Record<string, string | number | null>, n = 1) => this.pagina<Movimiento>('movimientos-inventario', filtros, n);
+  registrarMovimiento = (m: MovimientoInput) =>
+    this.http.post<{ data: Movimiento }>(`${this.url}/movimientos-inventario`, m).pipe(map((r) => r.data));
 }
 
 /** Convierte un error HTTP en un mensaje claro para el usuario. */

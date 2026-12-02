@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { ApiService, mensajeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { CONSUMIDOR_FINAL, Categoria, Cliente, Producto, TipoIdentificacion, VentaInput } from '../core/models';
+import { CONSUMIDOR_FINAL, Categoria, Cliente, Factura, Faltante, Producto, TipoIdentificacion, VentaInput } from '../core/models';
 import { Icono, iconoCategoria } from '../shared/icono';
 import { TIPOS_IDENTIFICACION, UsdPipe, estadoStock } from '../shared/formato';
 import { errorEmail, errorIdentificacion, erroresCampos } from '../shared/validar';
@@ -17,7 +18,7 @@ interface Linea {
 /** CU-02 Registrar venta en una sola pantalla (P4) con validación de stock en la API (P1). */
 @Component({
   selector: 'app-nueva-venta',
-  imports: [FormsModule, Icono, UsdPipe],
+  imports: [FormsModule, RouterLink, Icono, UsdPipe],
   template: `
     <div class="venta">
       <section class="catalogo">
@@ -53,7 +54,7 @@ interface Linea {
             @for (p of visibles(); track p.id) {
               <article class="producto" [class.agotado]="p.stock <= 0">
                 <div class="foto">
-                  <app-icono [nombre]="icono(p.categoria?.nombre ?? '')" [tam]="54" />
+                  @if (p.imagen) { <img [src]="p.imagen" [alt]="p.nombre" loading="lazy" /> } @else { <app-icono [nombre]="icono(p.categoria?.nombre ?? '')" [tam]="54" /> }
                   <span class="pill etiqueta" [class]="estado(p.stock).clase">{{ estado(p.stock).texto }}</span>
                 </div>
                 <span class="gris mono">{{ p.codigo }}</span>
@@ -79,6 +80,13 @@ interface Linea {
           <div class="aviso aviso-rojo">
             <app-icono nombre="alerta" [tam]="18" />
             <div><strong>No se pudo emitir la factura</strong>{{ errorStock() }}</div>
+          </div>
+        }
+        @if (emitida(); as f) {
+          <div class="aviso aviso-verde emitida">
+            <app-icono nombre="ok" [tam]="20" />
+            <div><strong>Venta registrada</strong>Factura {{ f.numero }} · {{ f.total | usd }}</div>
+            <a class="btn btn-secundario btn-chico" [routerLink]="['/ventas/facturas', f.id]">Ver factura</a>
           </div>
         }
         @if (mensaje()) {
@@ -134,9 +142,10 @@ interface Linea {
         <span class="gris etiqueta-chica">PRODUCTOS AGREGADOS ({{ carrito().length }})</span>
         <div class="lineas">
           @for (l of carrito(); track l.producto.id) {
-            <div class="linea" [class.sin-stock]="productoSinStock() === l.producto.id">
+            <div class="linea" [class.sin-stock]="faltante(l.producto.id)">
               <div class="linea-texto">
                 <strong>{{ l.producto.nombre }}</strong>
+                @if (faltante(l.producto.id); as f) { <span class="falta">Solo quedan {{ f.stock_disponible }} (pediste {{ f.cantidad_solicitada }})</span> }
                 <span class="gris">{{ l.producto.precio | usd }} c/u · IVA {{ +l.producto.porcentaje_iva }} %</span>
               </div>
               <div class="cantidad">
@@ -145,7 +154,7 @@ interface Linea {
                 <button (click)="cambiar(l, 1)" [disabled]="l.cantidad >= l.producto.stock" aria-label="Agregar uno"><app-icono nombre="mas" [tam]="14" /></button>
               </div>
               <strong class="num total-linea">{{ +l.producto.precio * l.cantidad | usd }}</strong>
-              @if (productoSinStock() === l.producto.id) {
+              @if (faltante(l.producto.id)) {
                 <button class="btn btn-peligro btn-chico quitar" (click)="quitar(l)">Quitar</button>
               }
             </div>
@@ -153,6 +162,8 @@ interface Linea {
             <p class="gris vacio-chico">Agrega productos desde el catálogo.</p>
           }
         </div>
+
+        <input class="input" placeholder="Observación (opcional)" [ngModel]="observacion()" (ngModelChange)="observacion.set($event)" maxlength="1000" />
 
         <dl class="totales">
           <div><dt>Subtotal IVA 0 %</dt><dd>{{ totales().sub0 | usd }}</dd></div>
@@ -183,7 +194,10 @@ interface Linea {
     .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
     .producto { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
     .producto.agotado { opacity: .6; }
-    .foto { position: relative; height: 120px; border-radius: 10px; background: #f3f5f9; display: grid; place-items: center; color: #9aa6ba; margin-bottom: 6px; }
+    .foto { position: relative; height: 140px; border-radius: 10px; background: #f3f5f9; display: grid; place-items: center; color: #9aa6ba; margin-bottom: 6px; overflow: hidden; }
+    .foto img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+    .emitida { align-items: center; } .emitida div { flex: 1; }
+    .falta { color: var(--rojo); font-weight: 600; }
     .etiqueta { position: absolute; top: 8px; right: 8px; }
     .nombre { font-weight: 600; min-height: 38px; }
     .precio { font-weight: 700; color: var(--azul); }
@@ -235,6 +249,9 @@ export class NuevaVentaPage {
   enviando = signal(false);
   errorStock = signal('');
   productoSinStock = signal<number | null>(null);
+  faltantes = signal<Faltante[]>([]);
+  emitida = signal<Factura | null>(null);
+  observacion = signal('');
   mensaje = signal<{ tipo: string; texto: string } | null>(null);
   estado = estadoStock;
   icono = iconoCategoria;
@@ -325,6 +342,10 @@ export class NuevaVentaPage {
     if (c) this.tipoIdent.set(c.tipo_identificacion);
   }
 
+  faltante(id: number): Faltante | undefined {
+    return this.faltantes().find((f) => f.producto_id === id);
+  }
+
   cantidadEnCarrito(id: number): number {
     return this.carrito().find((l) => l.producto.id === id)?.cantidad ?? 0;
   }
@@ -341,11 +362,20 @@ export class NuevaVentaPage {
     if (nueva <= 0) return this.quitar(l);
     if (nueva > l.producto.stock) return;
     this.carrito.update((c) => c.map((x) => (x.producto.id === l.producto.id ? { ...x, cantidad: nueva } : x)));
+    // Si la línea marcada sin stock ya pide lo que hay disponible, se quita la marca.
+    const f = this.faltante(l.producto.id);
+    if (f && nueva <= f.stock_disponible) this.quitarFaltante(l.producto.id);
+  }
+
+  private quitarFaltante(id: number): void {
+    this.faltantes.update((l) => l.filter((f) => f.producto_id !== id));
+    this.productoSinStock.set(this.faltantes()[0]?.producto_id ?? null);
+    if (!this.faltantes().length) this.errorStock.set('');
   }
 
   quitar(l: Linea): void {
     this.carrito.update((c) => c.filter((x) => x.producto.id !== l.producto.id));
-    if (this.productoSinStock() === l.producto.id) this.limpiarAvisos();
+    if (this.faltante(l.producto.id)) this.quitarFaltante(l.producto.id);
   }
 
   descartar(): void {
@@ -356,37 +386,35 @@ export class NuevaVentaPage {
     this.nuevoNombre.set('');
     this.nuevoEmail.set('');
     this.nuevoTelefono.set('');
+    this.observacion.set('');
   }
 
   emitir(): void {
     if (!this.puedeEmitir()) return;
     this.limpiarAvisos();
+    this.emitida.set(null);
     this.enviando.set(true);
     const items = this.carrito().map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad }));
+    const observacion = this.observacion().trim() || null;
     this.resolverCliente()
-      .pipe(switchMap((cliente_id) => this.api.registrarVenta({ cliente_id, forma_pago: this.formaPago(), items })))
+      .pipe(switchMap((cliente_id) => this.api.registrarVenta({ cliente_id, forma_pago: this.formaPago(), observacion, items })))
       .subscribe({
-        next: (r) => {
+        next: (factura) => {
           this.enviando.set(false);
           this.descartar();
-          this.mensaje.set({ tipo: 'aviso-verde', texto: `Venta registrada · Factura ${r.data.numero}` });
+          this.emitida.set(factura);
           this.recargarProductos();
         },
         error: (e: HttpErrorResponse) => {
           this.enviando.set(false);
           const campos = erroresCampos(e);
           if (e.status === 409) {
-            // P1: otro vendedor vendió el último producto mientras armábamos la venta.
-            const texto = mensajeError(e);
-            const linea = this.carrito().find((l) => texto.includes(l.producto.nombre) || texto.includes(l.producto.codigo));
-            this.productoSinStock.set(linea?.producto.id ?? null);
-            this.errorStock.set(texto);
+            // P1: otro vendedor vendió esas unidades mientras armábamos la venta. La API no guardó nada.
+            const faltan = (e.error?.productos ?? []) as Faltante[];
+            this.faltantes.set(faltan);
+            this.productoSinStock.set(faltan[0]?.producto_id ?? null);
+            this.errorStock.set(' Otro vendedor acaba de vender unidades de ' + (faltan.map((f) => f.nombre).join(', ') || 'un producto') + '. Ajusta la cantidad o quítalo y vuelve a emitir.');
             this.recargarProductos();
-          } else if (e.status === 404 || e.status === 405) {
-            this.mensaje.set({
-              tipo: 'aviso-amarillo',
-              texto: 'La API todavía no tiene el registro de ventas (POST /api/ventas). La pantalla ya está lista para cuando José lo publique.',
-            });
           } else if (campos) {
             this.mensaje.set({ tipo: 'aviso-rojo', texto: Object.values(campos).join(' ') });
           } else {
@@ -424,12 +452,17 @@ export class NuevaVentaPage {
   }
 
   private recargarProductos(): void {
-    this.api.productos().subscribe((p) => this.productos.set(p));
+    this.api.productos().subscribe((lista) => {
+      this.productos.set(lista);
+      // El carrito usa el stock recién leído para limitar las cantidades.
+      this.carrito.update((c) => c.map((l) => ({ ...l, producto: lista.find((p) => p.id === l.producto.id) ?? l.producto })));
+    });
   }
 
   private limpiarAvisos(): void {
     this.errorStock.set('');
     this.productoSinStock.set(null);
+    this.faltantes.set([]);
     this.mensaje.set(null);
   }
 }

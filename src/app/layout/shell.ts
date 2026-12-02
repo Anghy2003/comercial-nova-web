@@ -26,7 +26,7 @@ interface Opcion {
           <p class="seccion">PRINCIPAL</p>
           @for (op of principal(); track op.texto) {
             @if (op.hijos) {
-              <a [routerLink]="op.hijos[0].ruta" class="item" [class.activo]="enSeccion(op)">
+              <a [routerLink]="primerHijo(op)" class="item" [class.activo]="enSeccion(op)">
                 <app-icono [nombre]="op.icono" /> <span>{{ op.texto }}</span>
               </a>
               <div class="subitems">
@@ -122,9 +122,10 @@ export class Shell {
     {
       texto: 'Ventas',
       icono: 'ventas',
+      permiso: 'ventas.ver',
       hijos: [
-        { texto: 'Nueva venta', ruta: '/ventas/nueva' },
-        { texto: 'Facturas', ruta: '/ventas/facturas' },
+        { texto: 'Nueva venta', ruta: '/ventas/nueva', permiso: 'ventas.crear' },
+        { texto: 'Facturas', ruta: '/ventas/facturas', permiso: 'ventas.ver' },
       ],
     },
     {
@@ -136,7 +137,7 @@ export class Shell {
         { texto: 'Categorías', ruta: '/productos/categorias', permiso: 'categorias.ver' },
       ],
     },
-    { texto: 'Inventario', icono: 'inventario', ruta: '/inventario' },
+    { texto: 'Inventario', icono: 'inventario', ruta: '/inventario', permiso: 'inventario.ver' },
     { texto: 'Clientes', icono: 'clientes', ruta: '/clientes', permiso: 'clientes.ver' },
   ];
 
@@ -164,6 +165,11 @@ export class Shell {
     });
     // Actualiza roles y permisos al entrar (por si el administrador los cambió).
     this.auth.refrescar().subscribe({ error: () => undefined });
+  }
+
+  /** Primera subpantalla que el usuario puede abrir (un vendedor sin ventas.crear entra a Facturas). */
+  primerHijo(op: Opcion): string {
+    return (op.hijos ?? []).find((h) => !h.permiso || this.auth.puede(h.permiso))?.ruta ?? '/inicio';
   }
 
   enSeccion(op: Opcion): boolean {

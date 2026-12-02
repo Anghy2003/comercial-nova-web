@@ -27,3 +27,38 @@ export const TIPOS_IDENTIFICACION = [
   { valor: 'RUC', texto: 'RUC' },
   { valor: 'PASAPORTE', texto: 'Pasaporte' },
 ] as const;
+
+/** "2026-12-02T18:30:00Z" → "02/12/2026 13:30" (hora de Ecuador del navegador). */
+export function fecha(valor: string | null | undefined, conHora = true): string {
+  if (!valor) return '';
+  const d = new Date(valor);
+  if (isNaN(d.getTime())) return valor;
+  return d.toLocaleString('es-EC', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    ...(conHora ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+  });
+}
+
+@Pipe({ name: 'fecha' })
+export class FechaPipe implements PipeTransform {
+  transform(valor: string | null | undefined, conHora = true): string {
+    return fecha(valor, conHora);
+  }
+}
+
+/** Fecha local de hoy en formato YYYY-MM-DD (para filtros de la API). */
+export function hoyISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const FORMAS_PAGO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
+
+export const TIPOS_MOVIMIENTO: Record<string, { texto: string; clase: string }> = {
+  entrada: { texto: 'Entrada', clase: 'pill-verde' },
+  ajuste: { texto: 'Ajuste', clase: 'pill-naranja' },
+  venta: { texto: 'Venta', clase: 'pill-azul' },
+  anulacion: { texto: 'Anulación', clase: 'pill-gris' },
+};

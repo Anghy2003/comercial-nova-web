@@ -5,8 +5,9 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Categoria, Producto, ProductoInput } from '../core/models';
-import { Icono } from '../shared/icono';
-import { UsdPipe, estadoStock, usd } from '../shared/formato';
+import { Icono, iconoCategoria } from '../shared/icono';
+import { prepararImagen } from '../shared/imagen';
+import { estadoStock, usd } from '../shared/formato';
 
 interface Diferencia {
   campo: string;
@@ -17,7 +18,7 @@ interface Diferencia {
 /** CU-06 Crear o editar un producto con bloqueo optimista (P2): si otro usuario guardó antes, la API responde 409. */
 @Component({
   selector: 'app-producto-editar',
-  imports: [FormsModule, RouterLink, Icono, UsdPipe],
+  imports: [FormsModule, RouterLink, Icono],
   template: `
     <div class="pagina">
       <div class="pagina-cabecera">
@@ -99,16 +100,44 @@ interface Diferencia {
             </div>
           </form>
 
+          <div class="lateral">
+          <div class="tarjeta foto-tarjeta">
+            <h2>Foto del producto</h2>
+            <label class="foto" [class.con-foto]="vistaImagen()" (dragover)="$event.preventDefault()" (drop)="soltar($event)">
+              @if (vistaImagen(); as src) {
+                <img [src]="src" alt="Foto del producto" />
+              } @else {
+                <app-icono [nombre]="iconoCat()" [tam]="56" />
+                <span class="gris">Arrastra una foto o haz clic para elegirla</span>
+              }
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" (change)="elegir($event)" hidden />
+            </label>
+            @if (errorFoto()) { <span class="ayuda-error">{{ errorFoto() }}</span> }
+            <div class="foto-acciones">
+              <label class="btn btn-secundario btn-chico">
+                <app-icono nombre="mas" [tam]="16" /> {{ vistaImagen() ? 'Cambiar foto' : 'Subir foto' }}
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" (change)="elegir($event)" hidden />
+              </label>
+              @if (vistaImagen()) { <button type="button" class="btn btn-peligro btn-chico" (click)="quitarFoto()">Quitar</button> }
+            </div>
+            <p class="gris nota">JPG, PNG o WEBP. Se achica sola a 800 px. Se guarda al presionar «Guardar cambios».</p>
+          </div>
+
           @if (!esNuevo() && original(); as p) {
             <div class="tarjeta stock">
               <h2>Stock</h2>
               <div class="stock-valor"><strong>{{ p.stock }}</strong> unidades</div>
               <span class="pill" [class]="estado(p.stock).clase">{{ estado(p.stock).texto }}</span>
               <div class="barra"><div [style.width.%]="nivel(p.stock)"></div></div>
-              <p class="gris nota"><app-icono nombre="ayuda" [tam]="16" /> El stock solo cambia con ventas y ajustes, no desde este formulario.</p>
-              <p class="gris nota">Precio actual: {{ p.precio | usd }}</p>
+              <p class="gris nota"><app-icono nombre="ayuda" [tam]="16" /> El stock solo cambia con ventas y movimientos de inventario, no desde este formulario.</p>
+              @if (auth.puede('inventario.ajustar')) {
+                <a class="btn btn-secundario btn-chico" routerLink="/inventario" [queryParams]="{ producto: p.id, registrar: 1 }"><app-icono nombre="inventario" [tam]="16" /> Registrar entrada o ajuste</a>
+              }
             </div>
+          } @else if (esNuevo()) {
+            <div class="aviso aviso-azul"><app-icono nombre="ayuda" [tam]="18" /> El producto se crea con stock 0. Luego registra su entrada de mercadería en Inventario.</div>
           }
+          </div>
         </div>
       }
     </div>
@@ -119,6 +148,13 @@ interface Diferencia {
     .formulario { display: flex; flex-direction: column; gap: 16px; }
     .activo { justify-content: flex-end; }
     .pie { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--borde); padding-top: 16px; }
+    .lateral { display: flex; flex-direction: column; gap: 20px; }
+    .foto-tarjeta { display: flex; flex-direction: column; gap: 12px; }
+    .foto { aspect-ratio: 1; border: 2px dashed var(--borde); border-radius: 14px; background: #f8f9fb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; color: #9aa6ba; cursor: pointer; overflow: hidden; font-size: 13px; }
+    .foto:hover { border-color: var(--azul); }
+    .foto.con-foto { border-style: solid; background: #fff; padding: 0; }
+    .foto img { width: 100%; height: 100%; object-fit: contain; }
+    .foto-acciones { display: flex; gap: 8px; }
     .stock { display: flex; flex-direction: column; gap: 10px; }
     .stock-valor strong { font-size: 40px; color: var(--azul); }
     .barra { height: 8px; border-radius: 99px; background: #eef1f6; overflow: hidden; }
@@ -147,6 +183,11 @@ export class ProductoEditarPage implements OnInit {
   error = signal('');
   exito = signal('');
   errores = signal<Record<string, string>>({});
+  /** Foto nueva elegida (data URI), null si se quitó, undefined si no se tocó. */
+  imagenNueva = signal<string | null | undefined>(undefined);
+  errorFoto = signal('');
+  vistaImagen = computed(() => (this.imagenNueva() === undefined ? (this.original()?.imagen ?? null) : this.imagenNueva()));
+  iconoCat = computed(() => iconoCategoria(this.original()?.categoria?.nombre ?? ''));
   esNuevo = computed(() => !this.id());
   estado = estadoStock;
   datos: ProductoInput = { categoria_id: 0, codigo: '', nombre: '', precio: 0, porcentaje_iva: 15, activo: true, version: 1 };
@@ -192,6 +233,8 @@ export class ProductoEditarPage implements OnInit {
     this.exito.set('');
     this.errores.set({});
     const datos: ProductoInput = { ...this.datos, precio: +this.datos.precio, porcentaje_iva: +this.datos.porcentaje_iva };
+    // Solo se envía la foto si cambió: así no se manda la imagen completa en cada guardado.
+    if (this.imagenNueva() !== undefined) datos.imagen = this.imagenNueva();
     this.enviado = datos;
     const id = this.id();
     const peticion = id ? this.api.actualizarProducto(+id, datos) : this.api.crearProducto(datos);
@@ -219,6 +262,33 @@ export class ProductoEditarPage implements OnInit {
     });
   }
 
+  async elegir(e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (archivo) await this.cargarFoto(archivo);
+  }
+
+  async soltar(e: DragEvent): Promise<void> {
+    e.preventDefault();
+    const archivo = e.dataTransfer?.files?.[0];
+    if (archivo) await this.cargarFoto(archivo);
+  }
+
+  quitarFoto(): void {
+    this.errorFoto.set('');
+    this.imagenNueva.set(this.original()?.imagen ? null : undefined);
+  }
+
+  private async cargarFoto(archivo: File): Promise<void> {
+    this.errorFoto.set('');
+    try {
+      this.imagenNueva.set(await prepararImagen(archivo));
+    } catch (err) {
+      this.errorFoto.set((err as Error).message);
+    }
+  }
+
   nivel(stock: number): number {
     return Math.min(100, (stock / 20) * 100);
   }
@@ -236,6 +306,7 @@ export class ProductoEditarPage implements OnInit {
 
   private cargarDesde(p: Producto): void {
     this.original.set(p);
+    this.imagenNueva.set(undefined);
     this.datos = {
       categoria_id: p.categoria?.id ?? 0,
       codigo: p.codigo,

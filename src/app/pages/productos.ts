@@ -60,7 +60,7 @@ type Filtro = 'todos' | 'bajo' | 'agotados' | 'inactivos';
                 @for (p of visibles(); track p.id) {
                   <tr>
                     <td>
-                      <div class="producto"><span class="mini"><app-icono [nombre]="icono(p.categoria?.nombre ?? '')" [tam]="18" /></span>
+                      <div class="producto"><span class="mini">@if (p.imagen) { <img [src]="p.imagen" alt="" loading="lazy" /> } @else { <app-icono [nombre]="icono(p.categoria?.nombre ?? '')" [tam]="18" /> }</span>
                         <div><strong>{{ p.nombre }}</strong><br /><span class="gris mono">{{ p.codigo }}</span></div></div>
                     </td>
                     <td>{{ p.categoria?.nombre }}</td>
@@ -91,7 +91,8 @@ type Filtro = 'todos' | 'bajo' | 'agotados' | 'inactivos';
     .herramientas .buscador { flex: 1; min-width: 220px; }
     .selector { width: 220px; }
     .producto { display: flex; align-items: center; gap: 12px; }
-    .mini { width: 38px; height: 38px; border-radius: 10px; background: #f3f5f9; display: grid; place-items: center; color: #8592a8; flex: none; }
+    .mini { width: 44px; height: 44px; border-radius: 10px; background: #f3f5f9; display: grid; place-items: center; color: #8592a8; flex: none; overflow: hidden; border: 1px solid var(--borde); }
+    .mini img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
     .desplazable { overflow-x: auto; }
     .acciones { white-space: nowrap; }
     .acciones .btn { margin-left: 6px; }
