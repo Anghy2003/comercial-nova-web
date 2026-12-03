@@ -76,6 +76,8 @@ interface Linea {
       <aside class="tarjeta detalle">
         <div class="tarjeta-cabecera"><h2>Detalle de la factura</h2></div>
 
+        <!-- Parte que se desplaza si no entra en la pantalla -->
+        <div class="detalle-cuerpo">
         @if (errorStock()) {
           <div class="aviso aviso-rojo">
             <app-icono nombre="alerta" [tam]="18" />
@@ -164,7 +166,10 @@ interface Linea {
         </div>
 
         <input class="input" placeholder="Observación (opcional)" [ngModel]="observacion()" (ngModelChange)="observacion.set($event)" maxlength="1000" />
+        </div>
 
+        <!-- Totales y botones: siempre a la vista -->
+        <div class="detalle-pie">
         <dl class="totales">
           <div><dt>Subtotal IVA 0 %</dt><dd>{{ totales().sub0 | usd }}</dd></div>
           <div><dt>Subtotal IVA 15 %</dt><dd>{{ totales().sub15 | usd }}</dd></div>
@@ -178,6 +183,7 @@ interface Linea {
           {{ enviando() ? 'Emitiendo…' : productoSinStock() ? 'Corrige el detalle para emitir' : 'Emitir factura · ' + (totales().total | usd) }}
         </button>
         <button class="btn btn-secundario btn-ancho" (click)="descartar()" [disabled]="carrito().length === 0">Descartar</button>
+        </div>
       </aside>
     </div>
   `,
@@ -201,8 +207,16 @@ interface Linea {
     .etiqueta { position: absolute; top: 8px; right: 8px; }
     .nombre { font-weight: 600; min-height: 38px; }
     .precio { font-weight: 700; color: var(--azul); }
-    .detalle { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 14px; }
-    .detalle .tarjeta-cabecera { margin-bottom: 0; }
+    /* El panel queda fijo al bajar, pero nunca más alto que la ventana:
+       el cuerpo se desplaza por dentro y los totales con el botón Emitir siempre se ven. */
+    .detalle { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 112px); max-height: calc(100dvh - 112px); }
+    .detalle .tarjeta-cabecera { margin-bottom: 0; flex: none; }
+    .detalle-cuerpo {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      display: flex; flex-direction: column; gap: 14px;
+      margin: 0 -10px; padding: 2px 10px; scrollbar-width: thin;
+    }
+    .detalle-pie { flex: none; display: flex; flex-direction: column; gap: 14px; }
     .bloque { background: #f8f9fb; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
     .bloque-fila { display: flex; justify-content: space-between; align-items: center; }
     .etiqueta-chica { font-size: 11px; font-weight: 600; letter-spacing: .06em; }
@@ -217,7 +231,7 @@ interface Linea {
     .cliente-ok strong { color: var(--texto); }
     .nuevo-cliente { display: flex; flex-direction: column; gap: 6px; }
     .nuevo-cliente .pill { align-self: flex-start; white-space: normal; }
-    .lineas { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow: auto; }
+    .lineas { display: flex; flex-direction: column; gap: 8px; flex: none; }
     .linea { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--borde); border-radius: 10px; }
     .linea.sin-stock { background: var(--rojo-suave); border-color: #f5c2c2; }
     .linea-texto { display: flex; flex-direction: column; font-size: 13px; min-width: 0; }
@@ -231,7 +245,11 @@ interface Linea {
     .totales dt { color: var(--texto-2); } .totales dd { margin: 0; font-variant-numeric: tabular-nums; }
     .totales .total { font-weight: 700; font-size: 18px; border-top: 1px solid var(--borde); padding-top: 8px; margin-top: 4px; }
     .totales .total dt { color: var(--texto); }
-    @media (max-width: 1100px) { .venta { grid-template-columns: 1fr; } .detalle { position: static; } }
+    @media (max-width: 1100px) {
+      .venta { grid-template-columns: 1fr; }
+      .detalle { position: static; max-height: none; }
+      .detalle-cuerpo { overflow: visible; margin: 0; padding: 0; }
+    }
   `,
 })
 export class NuevaVentaPage {
