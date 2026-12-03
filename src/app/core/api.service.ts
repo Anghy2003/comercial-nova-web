@@ -109,13 +109,19 @@ export class ApiService {
     this.http.post<{ data: Movimiento }>(`${this.url}/movimientos-inventario`, m).pipe(map((r) => r.data));
 }
 
+/** Mensajes que la API (Laravel en inglés) manda tal cual, traducidos para el usuario. */
+const TRADUCCIONES: Record<string, string> = {
+  'These credentials do not match our records.': 'El correo o la contraseña no son correctos.',
+};
+const traducir = (m: string) => TRADUCCIONES[m.trim()] ?? m;
+
 /** Convierte un error HTTP en un mensaje claro para el usuario. */
 export function mensajeError(err: unknown): string {
   if (!(err instanceof HttpErrorResponse)) return 'Ocurrió un error inesperado.';
   const cuerpo = err.error as ErrorApi | null;
   if (err.status === 0) return 'No hay conexión con la API. Revisa tu internet o la dirección de la API.';
-  if (err.status === 422 && cuerpo?.errors) return Object.values(cuerpo.errors).flat().join(' ');
+  if (err.status === 422 && cuerpo?.errors) return Object.values(cuerpo.errors).flat().map(traducir).join(' ');
   if (err.status === 403) return 'No tienes permiso para realizar esta acción.';
   if (err.status === 429) return 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
-  return cuerpo?.message || `Error ${err.status}.`;
+  return cuerpo?.message ? traducir(cuerpo.message) : `Error ${err.status}.`;
 }
