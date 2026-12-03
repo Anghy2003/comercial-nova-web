@@ -80,8 +80,9 @@ interface Opcion {
   `,
   styles: `
     .app { display: flex; min-height: 100vh; }
-    .lateral { width: 260px; flex: none; background: #fff; border-right: 1px solid var(--borde); display: flex; flex-direction: column; padding: 20px 12px; position: sticky; top: 0; height: 100vh; }
-    .marca { padding: 4px 12px 20px; display: block; }
+    .lateral { width: 260px; flex: none; background: #fff; border-right: 1px solid var(--borde); display: flex; flex-direction: column; padding: 0 12px 20px; position: sticky; top: 0; height: 100vh; }
+    /* Mismo alto que la barra superior (72 px) y con su línea, para que la línea de abajo cruce toda la pantalla sin cortarse */
+    .marca { height: 72px; flex: none; display: flex; align-items: center; margin: 0 -12px 8px; padding: 0 24px; border-bottom: 1px solid var(--borde); box-sizing: border-box; }
     .marca img { height: 40px; }
     nav { flex: 1; overflow: auto; }
     .seccion { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--texto-2); margin: 14px 12px 8px; }
