@@ -8,6 +8,18 @@ import { Usuario } from './models';
 const CLAVE_TOKEN = 'cn_token';
 const CLAVE_USUARIO = 'cn_usuario';
 
+/**
+ * "Mantener la sesión iniciada": con la casilla marcada se guarda en localStorage (sobrevive al cerrar el navegador);
+ * sin marcar, en sessionStorage (se borra al cerrar la pestaña o el navegador). Al leer se busca en los dos.
+ */
+function leer(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave) ?? sessionStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+}
+
 /** Inicio de sesión con token de Sanctum, usuario actual y sus permisos. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -19,15 +31,14 @@ export class AuthService {
   readonly autenticado = computed(() => !!this._usuario() && !!this.token());
   readonly esAdmin = computed(() => this._usuario()?.roles.includes('administrador') ?? false);
 
+  private recordar = true;
+
   token(): string | null {
-    try {
-      return localStorage.getItem(CLAVE_TOKEN);
-    } catch {
-      return null;
-    }
+    return leer(CLAVE_TOKEN);
   }
 
-  login(email: string, password: string): Observable<{ user: Usuario; token: string }> {
+  login(email: string, password: string, recordar = true): Observable<{ user: Usuario; token: string }> {
+    this.recordar = recordar;
     return this.http
       .post<{ user: Usuario; token: string }>(`${environment.apiUrl}/login`, {
         email,
@@ -51,8 +62,10 @@ export class AuthService {
   /** Se usa cuando la API responde 401 (token vencido o revocado). */
   limpiar(): void {
     try {
-      localStorage.removeItem(CLAVE_TOKEN);
-      localStorage.removeItem(CLAVE_USUARIO);
+      for (const s of [localStorage, sessionStorage]) {
+        s.removeItem(CLAVE_TOKEN);
+        s.removeItem(CLAVE_USUARIO);
+      }
     } catch {
       /* sin almacenamiento */
     }
@@ -63,9 +76,21 @@ export class AuthService {
     return this._usuario()?.permisos.includes(permiso) ?? false;
   }
 
-  private guardarSesion(token: string, usuario: Usuario): void {
+  /** Donde vive la sesión actual: la que eligió el usuario al ingresar (o donde ya estaba guardada). */
+  private almacen(): Storage {
     try {
-      localStorage.setItem(CLAVE_TOKEN, token);
+      if (localStorage.getItem(CLAVE_TOKEN)) return localStorage;
+      if (sessionStorage.getItem(CLAVE_TOKEN)) return sessionStorage;
+      return this.recordar ? localStorage : sessionStorage;
+    } catch {
+      return localStorage;
+    }
+  }
+
+  private guardarSesion(token: string, usuario: Usuario): void {
+    this.limpiar();
+    try {
+      (this.recordar ? localStorage : sessionStorage).setItem(CLAVE_TOKEN, token);
     } catch {
       /* sin almacenamiento */
     }
@@ -74,7 +99,7 @@ export class AuthService {
 
   private guardarUsuario(usuario: Usuario): void {
     try {
-      localStorage.setItem(CLAVE_USUARIO, JSON.stringify(usuario));
+      this.almacen().setItem(CLAVE_USUARIO, JSON.stringify(usuario));
     } catch {
       /* sin almacenamiento */
     }
@@ -84,7 +109,7 @@ export class AuthService {
 
 function leerUsuario(): Usuario | null {
   try {
-    const raw = localStorage.getItem(CLAVE_USUARIO);
+    const raw = leer(CLAVE_USUARIO);
     return raw ? (JSON.parse(raw) as Usuario) : null;
   } catch {
     return null;
