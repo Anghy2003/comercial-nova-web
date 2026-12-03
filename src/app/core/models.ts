@@ -166,3 +166,31 @@ export interface ErrorApi {
   message: string;
   errors?: Record<string, string[]>;
 }
+
+/** Una de las peticiones simultáneas que lanzó el servidor en una prueba de concurrencia. */
+export interface ResultadoPrueba {
+  numero: number;
+  usuario: { id: number; name: string };
+  /** 200/201 aceptada, 409 rechazada por el control de concurrencia, 0 sin respuesta; otro = error. */
+  status: number;
+  duracion_ms: number | null;
+  mensaje: string | null;
+  factura?: string | null;
+}
+
+/** Resumen de POST /pruebas/venta-simultanea o /pruebas/edicion-simultanea. */
+export interface PruebaConcurrencia {
+  producto: { id: number; codigo: string; nombre: string };
+  peticiones: number;
+  aceptadas: number;
+  rechazadas: number;
+  errores: number;
+  /** true cuando se aceptó exactamente una y el resto recibió 409. */
+  correcta: boolean;
+  stock_inicial?: number;
+  stock_final?: number;
+  version_inicial?: number;
+  version_final?: number;
+  facturas?: string[];
+  resultados: ResultadoPrueba[];
+}

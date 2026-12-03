@@ -154,6 +154,7 @@ export class Shell {
   otros = computed(() =>
     [
       { texto: 'Configuración', icono: 'config', ruta: '/configuracion', permiso: 'usuarios.ver' },
+      { texto: 'Pruebas', icono: 'rayo', ruta: '/pruebas', permiso: 'pruebas.ejecutar' },
       { texto: 'Ayuda', icono: 'ayuda', ruta: '/ayuda' },
     ].filter((o) => !o.permiso || this.auth.puede(o.permiso)),
   );

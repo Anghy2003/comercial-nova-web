@@ -14,6 +14,7 @@ import {
   PermisoGrupo,
   Producto,
   ProductoInput,
+  PruebaConcurrencia,
   Rol,
   Usuario,
   UsuarioInput,
@@ -107,6 +108,13 @@ export class ApiService {
   movimientosTodos = (filtros: Record<string, string | number> = {}) => this.todos<Movimiento>('movimientos-inventario', filtros);
   registrarMovimiento = (m: MovimientoInput) =>
     this.http.post<{ data: Movimiento }>(`${this.url}/movimientos-inventario`, m).pipe(map((r) => r.data));
+
+  // Pruebas de concurrencia: el servidor lanza N peticiones a la vez contra su propia API y devuelve el resumen.
+  // Cambian datos reales (la de venta deja el stock en 0 y registra una factura).
+  pruebaVentaSimultanea = (producto_id: number, peticiones: number) =>
+    this.http.post<{ data: PruebaConcurrencia }>(`${this.url}/pruebas/venta-simultanea`, { producto_id, peticiones }).pipe(map((r) => r.data));
+  pruebaEdicionSimultanea = (producto_id: number, peticiones: number) =>
+    this.http.post<{ data: PruebaConcurrencia }>(`${this.url}/pruebas/edicion-simultanea`, { producto_id, peticiones }).pipe(map((r) => r.data));
 }
 
 /** Mensajes que la API (Laravel en inglés) manda tal cual, traducidos para el usuario. */

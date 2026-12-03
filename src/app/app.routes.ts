@@ -103,6 +103,13 @@ export const routes: Routes = [
         data: { permiso: 'usuarios.ver' },
         loadComponent: () => import('./pages/usuarios').then((m) => m.UsuariosPage),
       },
+      {
+        path: 'pruebas',
+        title: 'Pruebas de concurrencia · Comercial Nova',
+        canActivate: [permisoGuard],
+        data: { permiso: 'pruebas.ejecutar' },
+        loadComponent: () => import('./pages/pruebas').then((m) => m.PruebasPage),
+      },
     ],
   },
   { path: '**', redirectTo: 'inicio' },
