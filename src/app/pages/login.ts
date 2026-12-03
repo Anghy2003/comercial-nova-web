@@ -140,7 +140,6 @@ const INTERVALO = 3600;
       <section class="lado-form">
         <header class="arriba">
           <img src="img/logo.png" alt="Comercial Nova" class="logo" />
-          <span class="solo"><app-icono nombre="escudo" [tam]="14" /> Solo empleados</span>
         </header>
 
         <form (ngSubmit)="ingresar()" class="formulario">
@@ -227,7 +226,7 @@ const INTERVALO = 3600;
       box-shadow: 0 60px 90px -50px currentColor;
       transition: background-color .9s ease, color .9s ease, border-radius 1.1s cubic-bezier(.5, 0, .2, 1), transform 1.1s cubic-bezier(.5, 0, .2, 1);
     }
-    .logo-blanco { position: absolute; left: 7%; top: 5.5%; height: 30px; z-index: 2; }
+    .logo-blanco { position: absolute; left: 6%; top: 4%; height: 64px; z-index: 2; }
 
     /* Nombre grande: entra desde la derecha y sale por la izquierda, desenfocándose */
     .titulo {
@@ -313,10 +312,6 @@ const INTERVALO = 3600;
     .lado-form { display: flex; flex-direction: column; padding: 34px clamp(32px, 5vw, 72px) 26px; min-width: 0; }
     .arriba { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .logo { height: 34px; }
-    .solo {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--texto-2);
-      background: #f1f3f7; padding: 7px 12px; border-radius: 999px;
-    }
     .formulario { width: 100%; max-width: 410px; margin: auto 0; padding: 28px 0; display: flex; flex-direction: column; gap: 18px; }
     .titulos h1 { margin: 0; font-size: clamp(34px, 3vw, 44px); line-height: 1.08; font-weight: 500; letter-spacing: -0.035em; color: #0f172a; }
     .titulos p { margin: 14px 0 6px; color: var(--texto-2); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
