@@ -27,11 +27,10 @@ export class ApiService {
   private url = environment.apiUrl;
 
   /** Trae todas las páginas de un listado (100 por página). */
-  private todos<T>(recurso: string): Observable<T[]> {
-    const pagina = (n: number) =>
-      this.http.get<Paginado<T>>(`${this.url}/${recurso}`, {
-        params: new HttpParams().set('page', n).set('per_page', 100),
-      });
+  private todos<T>(recurso: string, filtros: Record<string, string | number> = {}): Observable<T[]> {
+    let base = new HttpParams().set('per_page', 100);
+    for (const [k, v] of Object.entries(filtros)) if (v !== '') base = base.set(k, v);
+    const pagina = (n: number) => this.http.get<Paginado<T>>(`${this.url}/${recurso}`, { params: base.set('page', n) });
     return pagina(1).pipe(
       expand((r) => (r.meta && r.meta.current_page < r.meta.last_page && r.meta.current_page < 20 ? pagina(r.meta.current_page + 1) : EMPTY)),
       reduce((acc, r) => acc.concat(r.data), [] as T[]),
@@ -99,6 +98,9 @@ export class ApiService {
 
   // Inventario (kardex): las ventas y anulaciones se registran solas; aquí van entradas y ajustes.
   movimientos = (filtros: Record<string, string | number | null>, n = 1) => this.pagina<Movimiento>('movimientos-inventario', filtros, n);
+  /** Todos los movimientos de un producto (para el kardex). */
+  kardex = (productoId: number, desde = '', hasta = '') =>
+    this.todos<Movimiento>('movimientos-inventario', { producto_id: productoId, desde, hasta });
   registrarMovimiento = (m: MovimientoInput) =>
     this.http.post<{ data: Movimiento }>(`${this.url}/movimientos-inventario`, m).pipe(map((r) => r.data));
 }

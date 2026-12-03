@@ -69,6 +69,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/movimientos').then((m) => m.MovimientosPage),
       },
       {
+        path: 'inventario/kardex',
+        title: 'Kardex · Comercial Nova',
+        canActivate: [permisoGuard],
+        data: { permiso: 'inventario.ver' },
+        loadComponent: () => import('./pages/kardex').then((m) => m.KardexPage),
+      },
+      {
         path: 'clientes',
         title: 'Clientes · Comercial Nova',
         canActivate: [permisoGuard],

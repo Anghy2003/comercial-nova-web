@@ -32,7 +32,7 @@ interface Opcion {
               <div class="subitems">
                 @for (h of op.hijos; track h.ruta) {
                   @if (!h.permiso || auth.puede(h.permiso)) {
-                    <a [routerLink]="h.ruta" routerLinkActive="sub-activo" [routerLinkActiveOptions]="{ exact: h.ruta === '/productos' }" class="subitem">{{ h.texto }}</a>
+                    <a [routerLink]="h.ruta" routerLinkActive="sub-activo" [routerLinkActiveOptions]="{ exact: h.ruta === '/productos' || h.ruta === '/inventario' }" class="subitem">{{ h.texto }}</a>
                   }
                 }
               </div>
@@ -137,7 +137,15 @@ export class Shell {
         { texto: 'Categorías', ruta: '/productos/categorias', permiso: 'categorias.ver' },
       ],
     },
-    { texto: 'Inventario', icono: 'inventario', ruta: '/inventario', permiso: 'inventario.ver' },
+    {
+      texto: 'Inventario',
+      icono: 'inventario',
+      permiso: 'inventario.ver',
+      hijos: [
+        { texto: 'Movimientos', ruta: '/inventario' },
+        { texto: 'Kardex', ruta: '/inventario/kardex' },
+      ],
+    },
     { texto: 'Clientes', icono: 'clientes', ruta: '/clientes', permiso: 'clientes.ver' },
   ];
 

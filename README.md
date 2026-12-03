@@ -47,7 +47,8 @@ La dirección de la API está en `src/environments/environment.ts` (publicada) y
 | Detalle de factura (imprimir / anular) | `/ventas/facturas/:id` | `GET /api/ventas/{id}`, `POST /api/ventas/{id}/anular` | CU-04 |
 | Productos | `/productos` | `GET /api/productos` | CU-03 |
 | Crear / editar producto (con foto) | `/productos/nuevo`, `/productos/:id` | `POST`, `PUT /api/productos/{id}` con `version` e `imagen` | CU-06 (P2) |
-| Movimientos de inventario (kardex) | `/inventario` | `GET`, `POST /api/movimientos-inventario` | CU-10 |
+| Movimientos de inventario | `/inventario` | `GET`, `POST /api/movimientos-inventario` | CU-10 |
+| Kardex por producto (entradas, salidas, saldo) | `/inventario/kardex` | `GET /api/movimientos-inventario?producto_id=` | CU-10 |
 | Clientes | `/clientes`, `/clientes/nuevo`, `/clientes/:id` | `GET`, `POST`, `PUT`, `DELETE /api/clientes` | CU-05, CU-07 |
 | Categorías | `/productos/categorias` | `GET`, `POST`, `PUT`, `DELETE /api/categorias` | CU-06 |
 | Usuarios y permisos | `/configuracion` | `GET`, `POST`, `PUT`, `DELETE /api/users` y `/api/roles`, `GET /api/permisos` | CU-09 |

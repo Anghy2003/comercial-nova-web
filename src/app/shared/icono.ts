@@ -39,6 +39,8 @@ const ICONOS: Record<string, string> = {
   candado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   rayo: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   grafico: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  impresora: '<path d="M6 9V2h12v7"/><rect x="2" y="9" width="20" height="9" rx="2"/><path d="M6 14h12v8H6z"/>',
 };
 
 @Component({
@@ -62,6 +64,8 @@ export function iconoCategoria(nombre: string): string {
   if (n.includes('celular') || n.includes('telé') || n.includes('tele')) return 'celular';
   if (n.includes('tablet')) return 'tablet';
   if (n.includes('audio') || n.includes('aud')) return 'audio';
+  if (n.includes('monitor') || n.includes('pantalla')) return 'monitor';
+  if (n.includes('impres')) return 'impresora';
   if (n.includes('acces')) return 'accesorios';
   return 'caja';
 }

@@ -130,6 +130,9 @@ interface Diferencia {
               <span class="pill" [class]="estado(p.stock).clase">{{ estado(p.stock).texto }}</span>
               <div class="barra"><div [style.width.%]="nivel(p.stock)"></div></div>
               <p class="gris nota"><app-icono nombre="ayuda" [tam]="16" /> El stock solo cambia con ventas y movimientos de inventario, no desde este formulario.</p>
+              @if (auth.puede('inventario.ver')) {
+                <a class="btn btn-secundario btn-chico" routerLink="/inventario/kardex" [queryParams]="{ producto: p.id }"><app-icono nombre="grafico" [tam]="16" /> Ver kardex</a>
+              }
               @if (auth.puede('inventario.ajustar')) {
                 <a class="btn btn-secundario btn-chico" routerLink="/inventario" [queryParams]="{ producto: p.id, registrar: 1 }"><app-icono nombre="inventario" [tam]="16" /> Registrar entrada o ajuste</a>
               }
