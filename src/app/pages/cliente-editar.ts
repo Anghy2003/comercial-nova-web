@@ -3,16 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { CONSUMIDOR_FINAL, Cliente, ClienteInput } from '../core/models';
+import { CONSUMIDOR_FINAL, Cliente, ClienteInput, Factura } from '../core/models';
 import { Confirmar } from '../shared/confirmar';
 import { Icono } from '../shared/icono';
-import { TIPOS_IDENTIFICACION } from '../shared/formato';
+import { FORMAS_PAGO, FechaPipe, TIPOS_IDENTIFICACION, UsdPipe } from '../shared/formato';
 import { errorEmail, errorIdentificacion, erroresCampos } from '../shared/validar';
 
 /** CU-05 / CU-07: pantalla para registrar un cliente nuevo o ver y editar su ficha. */
 @Component({
   selector: 'app-cliente-editar',
-  imports: [FormsModule, RouterLink, Icono],
+  imports: [FormsModule, RouterLink, Icono, UsdPipe, FechaPipe],
   template: `
     <div class="pagina">
       <div class="pagina-cabecera">
@@ -34,6 +34,7 @@ import { errorEmail, errorIdentificacion, erroresCampos } from '../shared/valida
       @if (cargando()) {
         <div class="esqueleto" style="height:360px"></div>
       } @else {
+        <div class="rejilla" [class.sola]="!verCompras()">
         <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
           <div class="tarjeta-cabecera">
             <h2>Información del cliente</h2>
@@ -83,19 +84,81 @@ import { errorEmail, errorIdentificacion, erroresCampos } from '../shared/valida
             }
           </div>
         </form>
+
+        @if (verCompras()) {
+          <div class="compras">
+            <section class="tarjeta">
+              <div class="tarjeta-cabecera"><h2>Resumen de compras</h2></div>
+              @if (cargandoFacturas()) {
+                <div class="esqueleto" style="height:64px"></div>
+              } @else {
+                <div class="cifras">
+                  <div><span class="gris">Total comprado</span><strong class="grande">{{ resumen().total | usd }}</strong></div>
+                  <div><span class="gris">Facturas</span><strong>{{ resumen().facturas }}</strong></div>
+                  <div><span class="gris">Última compra</span><strong>{{ resumen().ultima ? (resumen().ultima | fecha: false) : '—' }}</strong></div>
+                </div>
+                @if (!auth.puede('ventas.ver_todas')) { <p class="gris nota">Solo cuenta las facturas que tú emitiste.</p> }
+              }
+            </section>
+
+            <section class="tarjeta">
+              <div class="tarjeta-cabecera">
+                <h2>Facturas del cliente</h2>
+                @if (facturas().length > 10) { <span class="gris chico">Mostrando las 10 más recientes</span> }
+              </div>
+              @if (cargandoFacturas()) {
+                @for (i of [1, 2, 3]; track i) { <div class="esqueleto" style="height:40px;margin-bottom:8px"></div> }
+              } @else if (facturas().length === 0) {
+                <div class="vacio"><app-icono nombre="factura" [tam]="36" /><p>Este cliente todavía no tiene facturas.</p></div>
+              } @else {
+                <div class="desplazable">
+                  <table class="tabla">
+                    <thead><tr><th>Número</th><th>Fecha</th><th>Pago</th><th class="num">Total</th><th>Estado</th></tr></thead>
+                    <tbody>
+                      @for (f of facturas().slice(0, 10); track f.id) {
+                        <tr class="clic" (click)="router.navigate(['/ventas/facturas', f.id])">
+                          <td class="mono">{{ f.numero.slice(-9) }}</td>
+                          <td class="nowrap">{{ f.fecha_emision | fecha: false }}</td>
+                          <td>{{ formas[f.forma_pago] }}</td>
+                          <td class="num"><strong [class.tachado]="f.estado === 'anulada'">{{ f.total | usd }}</strong></td>
+                          <td><span class="pill" [class]="f.estado === 'emitida' ? 'pill-verde' : 'pill-rojo'">{{ f.estado === 'emitida' ? 'Emitida' : 'Anulada' }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          </div>
+        }
+        </div>
       }
     </div>
   `,
   styles: `
     .migas { margin: 0 0 4px; font-size: 13px; }
-    .formulario { display: flex; flex-direction: column; gap: 16px; max-width: 860px; }
+    .formulario { display: flex; flex-direction: column; gap: 16px; }
+    .rejilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .rejilla.sola { grid-template-columns: minmax(0, 860px); }
+    .compras { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+    .cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .cifras div { display: flex; flex-direction: column; gap: 4px; }
+    .cifras .gris { font-size: 13px; }
+    .cifras strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+    .cifras strong.grande { font-size: 22px; color: var(--azul); }
+    .nota { margin: 12px 0 0; font-size: 12.5px; }
+    .chico { font-size: 12.5px; }
+    .desplazable { overflow-x: auto; }
+    .nowrap { white-space: nowrap; }
+    .tachado { text-decoration: line-through; color: var(--texto-2); }
+    @media (max-width: 1100px) { .rejilla { grid-template-columns: minmax(0, 1fr); } }
     .completo { grid-column: 1 / -1; }
     .pie { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--borde); padding-top: 16px; }
   `,
 })
 export class ClienteEditarPage implements OnInit {
   private api = inject(ApiService);
-  private router = inject(Router);
+  router = inject(Router);
   private confirmar = inject(Confirmar);
   auth = inject(AuthService);
   id = input<string>();
@@ -111,10 +174,31 @@ export class ClienteEditarPage implements OnInit {
   esNuevo = computed(() => !this.id());
   esConsumidorFinal = computed(() => this.original()?.identificacion === CONSUMIDOR_FINAL.identificacion);
   editable = computed(() => (this.esNuevo() ? this.auth.puede('clientes.crear') : this.auth.puede('clientes.editar')));
+  formas = FORMAS_PAGO;
+  facturas = signal<Factura[]>([]);
+  cargandoFacturas = signal(true);
+  verCompras = computed(() => !this.esNuevo() && this.auth.puede('ventas.ver'));
+  resumen = computed(() => {
+    const emitidas = this.facturas().filter((f) => f.estado === 'emitida');
+    return {
+      total: emitidas.reduce((s, f) => s + +f.total, 0),
+      facturas: emitidas.length,
+      ultima: emitidas[0]?.fecha_emision ?? null, // la API las da de la más nueva a la más antigua
+    };
+  });
   datos: ClienteInput = { tipo_identificacion: 'CEDULA', identificacion: '', nombre: '', email: '', telefono: '', direccion: '', activo: true };
 
   ngOnInit(): void {
     if (this.esNuevo()) return;
+    if (this.verCompras()) {
+      this.api.facturasTodas({ cliente_id: +this.id()! }).subscribe({
+        next: (fs) => {
+          this.facturas.set(fs);
+          this.cargandoFacturas.set(false);
+        },
+        error: () => this.cargandoFacturas.set(false),
+      });
+    }
     this.cargando.set(true);
     this.api.cliente(+this.id()!).subscribe({
       next: (c) => this.cargar(c),

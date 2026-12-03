@@ -1,11 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Factura, Paginado } from '../core/models';
 import { Icono } from '../shared/icono';
-import { FORMAS_PAGO, FechaPipe, UsdPipe } from '../shared/formato';
+import { FORMAS_PAGO, FechaPipe, UsdPipe, diaISO, diaLocal } from '../shared/formato';
 
 /** CU-04 Consultar facturas: listado con filtros y paginado desde GET /api/ventas. */
 @Component({
@@ -27,6 +27,39 @@ import { FORMAS_PAGO, FechaPipe, UsdPipe } from '../shared/formato';
         <div class="aviso aviso-azul"><app-icono nombre="ayuda" [tam]="18" /> Ves solo las facturas que tú emitiste.</div>
       }
       @if (error()) { <div class="aviso aviso-rojo">{{ error() }}</div> }
+
+      <!-- Resumen del mes: emitidas vs. anuladas -->
+      <section class="tarjeta resumen">
+        <div class="resumen-cabecera">
+          <h2>Resumen de {{ nombreMes() }}</h2>
+          <div class="meses">
+            <button class="btn btn-secundario btn-chico" (click)="moverMes(-1)" aria-label="Mes anterior">‹</button>
+            <button class="btn btn-secundario btn-chico" (click)="moverMes(1)" [disabled]="esMesActual()" aria-label="Mes siguiente">›</button>
+          </div>
+        </div>
+        @if (cargandoMes()) {
+          <div class="esqueleto" style="height:76px"></div>
+        } @else {
+          <div class="cifras">
+            <div><span class="gris">Total vendido</span><strong class="grande">{{ resumen().vendido | usd }}</strong></div>
+            <div><span class="gris">Facturas emitidas</span><strong>{{ resumen().emitidas }}</strong></div>
+            <div><span class="gris">Anuladas</span><strong [class.rojo]="resumen().anuladas > 0">{{ resumen().anuladas }}</strong><span class="gris chico">{{ resumen().anulado | usd }}</span></div>
+            <div><span class="gris">Ticket promedio</span><strong>{{ resumen().promedio | usd }}</strong></div>
+          </div>
+          @if (resumen().emitidas + resumen().anuladas > 0) {
+            <div class="proporcion" role="img" [attr.aria-label]="resumen().emitidas + ' emitidas y ' + resumen().anuladas + ' anuladas'">
+              <span class="p-emitida" [style.flex-grow]="resumen().emitidas"></span>
+              @if (resumen().anuladas) { <span class="p-anulada" [style.flex-grow]="resumen().anuladas"></span> }
+            </div>
+            <div class="leyenda">
+              <span><i class="p-emitida"></i> Emitidas {{ porcentaje(resumen().emitidas) }} %</span>
+              <span><i class="p-anulada"></i> Anuladas {{ porcentaje(resumen().anuladas) }} %</span>
+            </div>
+          } @else {
+            <p class="gris sin-ventas">No hay facturas en {{ nombreMes() }}.</p>
+          }
+        }
+      </section>
 
       <div class="tarjeta">
         <div class="pestanas">
@@ -93,6 +126,26 @@ import { FORMAS_PAGO, FechaPipe, UsdPipe } from '../shared/formato';
     .tachado { text-decoration: line-through; color: var(--texto-2); }
     .paginacion { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; flex-wrap: wrap; }
     .paginacion div { display: flex; gap: 8px; }
+
+    .resumen-cabecera { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .resumen-cabecera h2::first-letter { text-transform: uppercase; }
+    .meses { display: flex; gap: 6px; }
+    .meses .btn { width: 34px; justify-content: center; font-size: 18px; line-height: 1; }
+    .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .cifras div { display: flex; flex-direction: column; gap: 4px; }
+    .cifras .gris { font-size: 13px; }
+    .cifras strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+    .cifras strong.grande { font-size: 24px; color: var(--azul); }
+    .cifras strong.rojo { color: var(--rojo); }
+    .cifras .chico { font-size: 12.5px; }
+    .proporcion { display: flex; gap: 3px; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 18px; }
+    .proporcion span { flex-basis: 0; }
+    .p-emitida { background: var(--verde); } .p-anulada { background: var(--rojo); }
+    .leyenda { display: flex; gap: 20px; margin-top: 10px; font-size: 13px; color: var(--texto-2); }
+    .leyenda span { display: flex; align-items: center; gap: 6px; }
+    .leyenda i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .sin-ventas { margin: 14px 0 0; font-size: 13.5px; }
+    @media (max-width: 700px) { .cifras { grid-template-columns: 1fr 1fr; } }
   `,
 })
 export class FacturasPage {
@@ -115,8 +168,63 @@ export class FacturasPage {
   cargando = signal(true);
   error = signal('');
 
+  // Resumen mensual (mes calendario, hora local)
+  mes = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  facturasMes = signal<Factura[]>([]);
+  cargandoMes = signal(true);
+  nombreMes = computed(() => this.mes().toLocaleDateString('es-EC', { month: 'long', year: 'numeric' }));
+  esMesActual = computed(() => {
+    const h = new Date();
+    return this.mes().getFullYear() === h.getFullYear() && this.mes().getMonth() === h.getMonth();
+  });
+  resumen = computed(() => {
+    const emitidas = this.facturasMes().filter((f) => f.estado === 'emitida');
+    const anuladas = this.facturasMes().filter((f) => f.estado === 'anulada');
+    const vendido = emitidas.reduce((s, f) => s + +f.total, 0);
+    return {
+      vendido,
+      emitidas: emitidas.length,
+      anuladas: anuladas.length,
+      anulado: anuladas.reduce((s, f) => s + +f.total, 0),
+      promedio: emitidas.length ? vendido / emitidas.length : 0,
+    };
+  });
+
   constructor() {
     this.cargar();
+    this.cargarMes();
+  }
+
+  porcentaje(n: number): number {
+    const total = this.resumen().emitidas + this.resumen().anuladas;
+    return total ? Math.round((n / total) * 100) : 0;
+  }
+
+  moverMes(n: number): void {
+    const m = this.mes();
+    this.mes.set(new Date(m.getFullYear(), m.getMonth() + n, 1));
+    this.cargarMes();
+  }
+
+  /** Pide un día de más a cada lado (la API filtra en UTC) y se queda con las del mes en hora local. */
+  private cargarMes(): void {
+    const m = this.mes();
+    const inicio = new Date(m.getFullYear(), m.getMonth(), 1);
+    const fin = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+    const prefijo = diaISO(inicio).slice(0, 7);
+    this.cargandoMes.set(true);
+    this.api
+      .facturasTodas({ desde: diaISO(new Date(inicio.getTime() - 864e5)), hasta: diaISO(new Date(fin.getTime() + 864e5)) })
+      .subscribe({
+        next: (fs) => {
+          this.facturasMes.set(fs.filter((f) => diaLocal(f.fecha_emision).startsWith(prefijo)));
+          this.cargandoMes.set(false);
+        },
+        error: () => {
+          this.facturasMes.set([]);
+          this.cargandoMes.set(false);
+        },
+      });
   }
 
   buscar(): void {

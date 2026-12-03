@@ -46,7 +46,17 @@ const RECURSOS: Record<string, string> = {
 
       <div class="contenido" [class.con-panel]="rolEditado()">
         <div class="tarjeta">
-          <div class="tarjeta-cabecera"><h2>Usuarios del sistema</h2></div>
+          <div class="tarjeta-cabecera"><h2>Usuarios del sistema</h2><span class="gris chico">{{ filtrados().length }} de {{ usuarios().length }}</span></div>
+          <div class="filtros-usuarios">
+            <div class="buscador">
+              <app-icono nombre="buscar" [tam]="18" />
+              <input class="input" placeholder="Filtrar usuarios por nombre o correo…" [ngModel]="filtro()" (ngModelChange)="filtro.set($event)" aria-label="Filtrar usuarios" />
+            </div>
+            <select class="input" [ngModel]="filtroRol()" (ngModelChange)="filtroRol.set($event)" aria-label="Filtrar por rol">
+              <option value="">Todos los roles</option>
+              @for (r of nombresRoles(); track r) { <option [value]="r">{{ r.charAt(0).toUpperCase() + r.slice(1) }}</option> }
+            </select>
+          </div>
           @if (cargando()) {
             @for (i of [1, 2, 3]; track i) { <div class="esqueleto" style="height:48px;margin-bottom:8px"></div> }
           } @else {
@@ -54,7 +64,7 @@ const RECURSOS: Record<string, string> = {
               <table class="tabla">
                 <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
-                  @for (u of usuarios(); track u.id) {
+                  @for (u of filtrados(); track u.id) {
                     <tr>
                       <td><div class="usuario"><span class="iniciales">{{ iniciales(u.name) }}</span><strong>{{ u.name }}</strong>@if (u.id === yo()) { <span class="pill pill-gris">Tú</span> }</div></td>
                       <td>{{ u.email }}</td>
@@ -70,6 +80,7 @@ const RECURSOS: Record<string, string> = {
                       </td>
                     </tr>
                   }
+                  @if (filtrados().length === 0) { <tr><td colspan="5" class="gris sin-resultados">Ningún usuario coincide con el filtro.</td></tr> }
                 </tbody>
               </table>
             </div>
@@ -176,6 +187,11 @@ const RECURSOS: Record<string, string> = {
     .usuario { display: flex; align-items: center; gap: 10px; }
     .iniciales { width: 34px; height: 34px; border-radius: 50%; background: var(--azul); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
     .desplazable { overflow-x: auto; }
+    .chico { font-size: 13px; }
+    .filtros-usuarios { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filtros-usuarios .buscador { flex: 1; min-width: 220px; }
+    .filtros-usuarios select { width: 190px; }
+    .sin-resultados { text-align: center; padding: 20px 0; }
     .panel { display: flex; flex-direction: column; gap: 12px; }
     fieldset { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px; margin: 0; }
     legend { font-weight: 600; padding: 0 6px; }
@@ -197,6 +213,16 @@ export class UsuariosPage {
   error = signal('');
   guardando = signal(false);
   yo = computed(() => this.auth.usuario()?.id);
+  filtro = signal('');
+  filtroRol = signal('');
+  nombresRoles = computed(() => [...new Set(this.usuarios().flatMap((u) => u.roles))].sort());
+  filtrados = computed(() => {
+    const q = this.filtro().trim().toLowerCase();
+    const rol = this.filtroRol();
+    return this.usuarios().filter(
+      (u) => (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) && (!rol || u.roles.includes(rol)),
+    );
+  });
 
   // Roles
   rolEditado = signal<Rol | null>(null);

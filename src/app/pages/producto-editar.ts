@@ -4,10 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, mensajeError } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { Categoria, Producto, ProductoInput } from '../core/models';
+import { Categoria, Movimiento, Producto, ProductoInput } from '../core/models';
 import { Icono, iconoCategoria } from '../shared/icono';
 import { prepararImagen } from '../shared/imagen';
-import { estadoStock, usd } from '../shared/formato';
+import { FechaPipe, TIPOS_MOVIMIENTO, estadoStock, usd } from '../shared/formato';
 
 interface Diferencia {
   campo: string;
@@ -18,7 +18,7 @@ interface Diferencia {
 /** CU-06 Crear o editar un producto con bloqueo optimista (P2): si otro usuario guardó antes, la API responde 409. */
 @Component({
   selector: 'app-producto-editar',
-  imports: [FormsModule, RouterLink, Icono],
+  imports: [FormsModule, RouterLink, Icono, FechaPipe],
   template: `
     <div class="pagina">
       <div class="pagina-cabecera">
@@ -56,6 +56,7 @@ interface Diferencia {
         <div class="esqueleto" style="height:320px"></div>
       } @else {
         <div class="rejilla">
+          <div class="principal">
           <form class="tarjeta formulario" (ngSubmit)="guardar()">
             <div class="tarjeta-cabecera">
               <h2>Datos del producto</h2>
@@ -100,6 +101,42 @@ interface Diferencia {
             </div>
           </form>
 
+          @if (!esNuevo() && auth.puede('inventario.ver')) {
+            <section class="tarjeta">
+              <div class="tarjeta-cabecera">
+                <div><h2>Últimos movimientos</h2><p class="gris sub">Entradas, ventas, anulaciones y ajustes de este producto</p></div>
+                <a class="btn btn-secundario btn-chico" routerLink="/inventario/kardex" [queryParams]="{ producto: id() }">Ver kardex completo</a>
+              </div>
+              @if (cargandoMov()) {
+                @for (i of [1, 2, 3]; track i) { <div class="esqueleto" style="height:40px;margin-bottom:8px"></div> }
+              } @else if (movimientos().length === 0) {
+                <p class="gris sin-mov">Este producto todavía no tiene movimientos.</p>
+              } @else {
+                <div class="desplazable">
+                  <table class="tabla">
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="num">Cantidad</th><th class="num">Stock</th><th>Usuario</th></tr></thead>
+                    <tbody>
+                      @for (m of movimientos(); track m.id) {
+                        <tr>
+                          <td class="nowrap">{{ m.created_at | fecha }}</td>
+                          <td><span class="pill" [class]="tipos[m.tipo].clase">{{ tipos[m.tipo].texto }}</span></td>
+                          <td>
+                            @if (m.factura) { <a [routerLink]="['/ventas/facturas', m.factura.id]" class="mono enlace">{{ m.factura.numero }}</a> }
+                            @else { <span class="gris">{{ m.motivo || '—' }}</span> }
+                          </td>
+                          <td class="num" [class.positivo]="m.cantidad > 0" [class.negativo]="m.cantidad < 0"><strong>{{ m.cantidad > 0 ? '+' : '' }}{{ m.cantidad }}</strong></td>
+                          <td class="num">{{ m.stock_resultante }}</td>
+                          <td class="gris">{{ m.usuario?.name }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          }
+          </div>
+
           <div class="lateral">
           <div class="tarjeta foto-tarjeta">
             <h2>Foto del producto</h2>
@@ -130,9 +167,6 @@ interface Diferencia {
               <span class="pill" [class]="estado(p.stock).clase">{{ estado(p.stock).texto }}</span>
               <div class="barra"><div [style.width.%]="nivel(p.stock)"></div></div>
               <p class="gris nota"><app-icono nombre="ayuda" [tam]="16" /> El stock solo cambia con ventas y movimientos de inventario, no desde este formulario.</p>
-              @if (auth.puede('inventario.ver')) {
-                <a class="btn btn-secundario btn-chico" routerLink="/inventario/kardex" [queryParams]="{ producto: p.id }"><app-icono nombre="grafico" [tam]="16" /> Ver kardex</a>
-              }
               @if (auth.puede('inventario.ajustar')) {
                 <a class="btn btn-secundario btn-chico" routerLink="/inventario" [queryParams]="{ producto: p.id, registrar: 1 }"><app-icono nombre="inventario" [tam]="16" /> Registrar entrada o ajuste</a>
               }
@@ -151,7 +185,13 @@ interface Diferencia {
     .formulario { display: flex; flex-direction: column; gap: 16px; }
     .activo { justify-content: flex-end; }
     .pie { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--borde); padding-top: 16px; }
-    .lateral { display: flex; flex-direction: column; gap: 20px; }
+    .lateral, .principal { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+    .sub { margin: 2px 0 0; font-size: 13px; }
+    .sin-mov { margin: 0; font-size: 14px; }
+    .desplazable { overflow-x: auto; }
+    .nowrap { white-space: nowrap; }
+    .enlace { color: var(--azul); font-weight: 600; }
+    .positivo { color: var(--verde); } .negativo { color: var(--rojo); }
     .foto-tarjeta { display: flex; flex-direction: column; gap: 12px; }
     .foto { aspect-ratio: 1; border: 2px dashed var(--borde); border-radius: 14px; background: #f8f9fb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; color: #9aa6ba; cursor: pointer; overflow: hidden; font-size: 13px; }
     .foto:hover { border-color: var(--azul); }
@@ -193,6 +233,9 @@ export class ProductoEditarPage implements OnInit {
   iconoCat = computed(() => iconoCategoria(this.original()?.categoria?.nombre ?? ''));
   esNuevo = computed(() => !this.id());
   estado = estadoStock;
+  tipos = TIPOS_MOVIMIENTO;
+  movimientos = signal<Movimiento[]>([]);
+  cargandoMov = signal(true);
   datos: ProductoInput = { categoria_id: 0, codigo: '', nombre: '', precio: 0, porcentaje_iva: 15, activo: true, version: 1 };
   private enviado: ProductoInput | null = null;
 
@@ -221,7 +264,22 @@ export class ProductoEditarPage implements OnInit {
       },
       error: (e) => this.error.set(mensajeError(e)),
     });
-    if (!this.esNuevo()) this.cargarProducto();
+    if (!this.esNuevo()) {
+      this.cargarProducto();
+      if (this.auth.puede('inventario.ver')) this.cargarMovimientos();
+    }
+  }
+
+  /** Los 8 movimientos más recientes del producto (la API los da del más nuevo al más antiguo). */
+  private cargarMovimientos(): void {
+    this.cargandoMov.set(true);
+    this.api.movimientos({ producto_id: +this.id()! }, 1).subscribe({
+      next: (r) => {
+        this.movimientos.set(r.data.slice(0, 8));
+        this.cargandoMov.set(false);
+      },
+      error: () => this.cargandoMov.set(false),
+    });
   }
 
   recargar(): void {

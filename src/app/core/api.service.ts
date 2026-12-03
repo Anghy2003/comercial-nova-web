@@ -91,6 +91,8 @@ export class ApiService {
   // Ventas: cada venta emite una factura. Si falta stock la API responde 409 (P1).
   registrarVenta = (v: VentaInput) => this.http.post<{ data: Factura }>(`${this.url}/ventas`, v).pipe(map((r) => r.data));
   facturas = (filtros: Record<string, string | number | null>, n = 1, porPagina = 20) => this.pagina<Factura>('ventas', filtros, n, porPagina);
+  /** Todas las facturas que cumplen los filtros (para gráficos y resúmenes). */
+  facturasTodas = (filtros: Record<string, string | number> = {}) => this.todos<Factura>('ventas', filtros);
   factura = (id: number) => this.http.get<{ data: Factura }>(`${this.url}/ventas/${id}`).pipe(map((r) => r.data));
   /** Anula sin borrar y devuelve las unidades al inventario. */
   anularFactura = (id: number, motivo: string) =>
@@ -101,6 +103,8 @@ export class ApiService {
   /** Todos los movimientos de un producto (para el kardex). */
   kardex = (productoId: number, desde = '', hasta = '') =>
     this.todos<Movimiento>('movimientos-inventario', { producto_id: productoId, desde, hasta });
+  /** Todos los movimientos que cumplen los filtros (ej. ventas del mes para "Más vendidos"). */
+  movimientosTodos = (filtros: Record<string, string | number> = {}) => this.todos<Movimiento>('movimientos-inventario', filtros);
   registrarMovimiento = (m: MovimientoInput) =>
     this.http.post<{ data: Movimiento }>(`${this.url}/movimientos-inventario`, m).pipe(map((r) => r.data));
 }

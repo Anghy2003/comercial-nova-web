@@ -50,8 +50,24 @@ export class FechaPipe implements PipeTransform {
 
 /** Fecha local de hoy en formato YYYY-MM-DD (para filtros de la API). */
 export function hoyISO(): string {
-  const d = new Date();
+  return diaISO(new Date());
+}
+
+/** Fecha local de cualquier día en formato YYYY-MM-DD. */
+export function diaISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Fecha local (YYYY-MM-DD) de un momento que la API manda en UTC. */
+export function diaLocal(valor: string): string {
+  return diaISO(new Date(valor));
+}
+
+/** El día de hoy movido n días (negativo = hacia atrás). */
+export function sumarDias(n: number, base = new Date()): Date {
+  const d = new Date(base);
+  d.setDate(d.getDate() + n);
+  return d;
 }
 
 export const FORMAS_PAGO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
